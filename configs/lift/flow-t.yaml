@@ -1,0 +1,125 @@
+algorithm:
+  type: sac_flow
+  options:
+    utd_ratio: 1
+    gamma: 0.99
+    sac_alpha: 0.2
+    target_entropy: -206.0882399867585
+    alpha_learning_rate: 0.0003
+    critic_activation: gelu
+    critic_layer_norm: true
+    critic_layer_norm_eps: 1.0e-06
+    critic_gelu_approximate: tanh
+    critic_initialization: xavier_uniform
+    offline_bc_mode: velocity
+    offline_bc_target_space: action
+    offline_paired_actor_objective: sac_plus_mse
+    policy_density: source_path
+    policy_ema_decay: null
+    policy_ema_start_update: 0
+    tau: 0.005
+    q_agg: mean
+    learning_rate: 0.0003
+    offline_noise_std: 0.1
+    online_noise_std: 0.05
+    weight_decay: 0
+    training_mode: offline_to_online
+    critic_hidden_dims:
+    - 512
+    - 512
+    - 512
+    - 512
+    dataset_proportion: 1
+    offline_steps: 1000000
+    start_training: 5000
+    buffer_size: 2000000
+    batch_size: 256
+    offline_alpha: 10000
+    online_alpha: 1000
+name: lift-flow-t
+output_root: runs
+seed: 0
+collector:
+  backend: torchrl_sync
+  frames_per_batch: 1
+  budget:
+    amount: 1000000
+    unit: primitive_steps
+  init_random_frames: 0
+  storing_device: cpu
+  device: cuda:0
+evaluation:
+  monitor_key: eval/success_rate
+  episodes: 50
+  max_steps: 300
+  every_steps: 100000
+  n_vis: 0
+  start_seed: 0
+  fps: 20
+  cadence_unit: logical_commit
+  stop_on_success: true
+  policy_seed: 0
+checkpoint:
+  every_steps: 10000
+  save_replay: true
+  topk:
+    k: 1
+    mode: max
+  cadence_unit: logical_commit
+  periodic_keep: 2
+logging:
+  x_axis: lifecycle_step
+  every_steps: 1000
+  step_every_updates: 1
+  cadence_unit: logical_commit
+  wandb: false
+horizon:
+  obs_steps: 1
+  pred_steps: 5
+  action_steps: 5
+  latency_steps: 0
+  action_alignment: future
+model:
+  encoder:
+    type: flatten
+    keys:
+    - state
+  process:
+    type: sac_flow_matching
+    num_inference_steps: 4
+    time_epsilon: 0
+    sampling_noise_std: 0.02
+    reuse_step_noise: false
+    fixed_step_noise_seed: 42
+    output_transform: tanh
+  backbone:
+    type: flow_t
+    d_model: 128
+    num_heads: 4
+    num_layers: 2
+    ffn_multiplier: 4
+environment:
+  type: task
+  options:
+    task:
+      type: robomimic_lowdim
+      options:
+        source:
+          type: robomimic_hdf5
+          dataset_path: data/robomimic/lift/low_dim_v141.hdf5
+          dataset_sha256: 67c55d9c326bdbcbd66d7e5d716de07d81ff36eb2f26aafa30239b9f315de3c6
+          task_name: lift
+          low_dim_keys:
+          - robot0_eef_pos
+          - robot0_eef_quat
+          - robot0_gripper_qpos
+          - object
+          offline_transition_manifest: data/robomimic/lift/transitions/manifest.json
+          val_ratio: 0.1
+          split_seed: 0
+        observation_steps: 1
+        prediction_horizon: 5
+        action_steps: 5
+        max_episode_steps: 300
+        observation_normalization: identity
+        training_transition_semantics: sac_flow_source_parity

@@ -1,0 +1,135 @@
+algorithm:
+  type: sac_flow
+  options:
+    utd_ratio: 1
+    gamma: 0.99
+    sac_alpha: 0.2
+    target_entropy: -150.0
+    alpha_learning_rate: 0.0003
+    critic_activation: gelu
+    critic_layer_norm: true
+    critic_layer_norm_eps: 1.0e-06
+    critic_gelu_approximate: none
+    critic_initialization: xavier_uniform
+    offline_bc_mode: velocity
+    offline_bc_target_space: action
+    offline_paired_actor_objective: sac_plus_mse
+    policy_density: source_path
+    policy_ema_decay: null
+    policy_ema_start_update: 0
+    tau: 0.005
+    q_agg: mean
+    learning_rate: 0.0003
+    offline_noise_std: 0.1
+    online_noise_std: 0.05
+    weight_decay: 0.0
+    training_mode: offline_to_online
+    critic_hidden_dims:
+    - 512
+    - 512
+    - 512
+    - 512
+    dataset_proportion: 1.0
+    offline_steps: 30000
+    start_training: 5000
+    buffer_size: 2000000
+    batch_size: 256
+    online_alpha: 100.0
+horizon:
+  obs_steps: 1
+  pred_steps: 5
+  action_steps: 5
+  latency_steps: 0
+  action_alignment: future
+model:
+  encoder:
+    type: flatten
+    keys:
+    - state
+  backbone:
+    type: flow_t
+    d_model: 128
+    num_heads: 4
+    num_layers: 2
+    ffn_multiplier: 4
+  process:
+    type: sac_flow_matching
+    num_inference_steps: 4
+    time_epsilon: 0.0
+    sampling_noise_std: 0.01
+    reuse_step_noise: false
+    fixed_step_noise_seed: 42
+    output_transform: tanh
+name: cube-triple-flow-t
+output_root: runs
+seed: 0
+environment:
+  type: task
+  options:
+    task:
+      type: ogbench_lowdim
+      options:
+        train_dataset_path: null
+        val_dataset_path: null
+        environment_name: cube-triple-singletask-task4-v0
+        observation_key: state
+        action_clip_epsilon: 1.0e-05
+        pad_before: 0
+        pad_after: 0
+        rl_transition_manifest: data/ogbench/task4/manifest.json
+collector:
+  backend: torchrl_sync
+  frames_per_batch: 1
+  budget:
+    amount: 600000
+    unit: primitive_steps
+  init_random_frames: 0
+  device: cuda:0
+  storing_device: cpu
+evaluation:
+  cadence_unit: logical_commit
+  episodes: 50
+  max_steps: 1000
+  every_steps: 10000
+  monitor_key: eval/success_rate
+  start_seed: 100
+  policy_seed: 0
+  n_vis: 0
+  fps: 20
+  sampling_protocol: fixed_panel
+  diagnostics:
+    preset: basic_v1
+    families:
+    - outcome
+    trace_episodes: 0
+    max_trace_steps: 0
+checkpoint:
+  cadence_unit: logical_commit
+  every_steps: 10000
+  save_replay: true
+  topk:
+    k: 0
+    mode: max
+  model_at:
+  - stage: offline
+    step: 30000
+  - stage: online
+    step: 300000
+  - stage: online
+    step: 600000
+  periodic_keep: 2
+logging:
+  cadence_unit: logical_commit
+  x_axis: lifecycle_step
+  every_steps: 5000
+  step_every_updates: 100
+  diagnostics:
+    table_rows: 0
+    upload_artifacts: false
+    max_upload_bytes: 0
+  wandb: false
+trainer:
+  allow_tf32: false
+  num_threads: 2
+  num_interop_threads: 2
+  dynamo_cache_size_limit: 128

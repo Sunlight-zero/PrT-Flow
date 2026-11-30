@@ -1,0 +1,87 @@
+algorithm:
+  type: sac_flow
+  options:
+    utd_ratio: 1
+    gamma: 0.99
+    sac_alpha: 0.2
+    target_entropy: 0
+    alpha_learning_rate: 0.001
+    training_mode: from_scratch
+    offline_steps: 0
+    online_alpha: 0
+    q_agg: min
+    policy_density: source_path
+    actor_learning_rate: 0.0003
+    critic_learning_rate: 0.001
+    policy_delay: 3
+    critic_hidden_dims:
+    - 1024
+    - 1024
+    start_training: 50000
+    buffer_size: 1000000
+    batch_size: 512
+name: halfcheetah-flow-t
+output_root: runs
+seed: 0
+collector:
+  backend: torchrl_sync
+  frames_per_batch: 1
+  budget:
+    amount: 1000000
+    unit: primitive_steps
+  init_random_frames: 50000
+  storing_device: cpu
+  device: cuda:0
+evaluation:
+  monitor_key: eval/reward
+  episodes: 10
+  max_steps: 1000
+  every_steps: 10000
+  n_vis: 0
+  start_seed: 0
+  fps: 20
+  cadence_unit: logical_commit
+checkpoint:
+  every_steps: 10000
+  save_replay: true
+  topk:
+    k: 1
+    mode: max
+  cadence_unit: logical_commit
+  periodic_keep: 2
+logging:
+  x_axis: lifecycle_step
+  every_steps: 1000
+  step_every_updates: 1
+  cadence_unit: logical_commit
+  wandb: false
+horizon:
+  obs_steps: 1
+  pred_steps: 1
+  action_steps: 1
+  latency_steps: 0
+  action_alignment: future
+model:
+  encoder:
+    type: flatten
+    keys:
+    - state
+  process:
+    type: sac_flow_matching
+    num_inference_steps: 4
+    time_epsilon: 0
+    sampling_noise_std: 0.02
+    reuse_step_noise: false
+    fixed_step_noise_seed: 42
+    output_transform: tanh
+  backbone:
+    type: flow_t
+    stochastic: true
+    d_model: 64
+    num_heads: 4
+    num_layers: 2
+    ffn_multiplier: 4
+environment:
+  type: gym
+  options:
+    id: HalfCheetah-v4

@@ -1,0 +1,30 @@
+# Local environments, caches and build products
+.venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+*.egg-info/
+build/
+dist/
+
+# Local data, model files and run outputs
+/data/
+/runs/
+/checkpoints/
+wandb/
+*.pt
+*.pth
+*.ckpt
+*.safetensors
+*.hdf5
+*.h5
+*.np[yz]
+*.mp4
+.env
+.env.*
+.tmp/
+.temp/
+.output/
+.outputs/

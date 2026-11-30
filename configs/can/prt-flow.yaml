@@ -1,0 +1,158 @@
+trainer:
+  allow_tf32: false
+  num_threads: 1
+  num_interop_threads: 1
+  dynamo_cache_size_limit: 128
+algorithm:
+  type: sac_flow
+  options:
+    utd_ratio: 1
+    gamma: 0.99
+    sac_alpha: 0.2
+    target_entropy: -90.0
+    alpha_learning_rate: 0.0003
+    critic_activation: gelu
+    critic_layer_norm: true
+    critic_layer_norm_eps: 1.0e-06
+    critic_gelu_approximate: tanh
+    critic_initialization: xavier_uniform
+    offline_bc_mode: finite_step
+    offline_bc_target_space: terminal_preimage
+    offline_paired_actor_objective: sac_plus_mse
+    policy_density: exact_action
+    policy_ema_decay: null
+    policy_ema_start_update: 0
+    tau: 0.005
+    q_agg: mean
+    learning_rate: 0.0003
+    offline_noise_std: 0.0
+    online_noise_std: 0.0
+    weight_decay: 0.0
+    training_mode: offline_to_online
+    critic_hidden_dims:
+    - 512
+    - 512
+    - 512
+    - 512
+    dataset_proportion: 1.0
+    offline_steps: 1000000
+    start_training: 5000
+    buffer_size: 2000000
+    batch_size: 256
+    offline_alpha: 10000.0
+    online_alpha: 1000.0
+name: can-prt-flow
+output_root: runs
+seed: 0
+collector:
+  backend: torchrl_sync
+  frames_per_batch: 1
+  budget:
+    amount: 1000000
+    unit: primitive_steps
+  init_random_frames: 0
+  storing_device: cpu
+  device: cuda:0
+evaluation:
+  monitor_key: eval/success_rate
+  episodes: 50
+  max_steps: 300
+  every_steps: 100000
+  n_vis: 0
+  start_seed: 0
+  fps: 20
+  cadence_unit: logical_commit
+  stop_on_success: true
+  policy_seed: 0
+checkpoint:
+  cadence_unit: logical_commit
+  every_steps: 10000
+  save_replay: true
+  periodic_keep: 2
+  topk:
+    k: 1
+    mode: max
+  model_at:
+  - stage: offline
+    step: 30000
+  - stage: offline
+    step: 1000000
+  - stage: online
+    step: 1000000
+logging:
+  cadence_unit: logical_commit
+  x_axis: lifecycle_step
+  every_steps: 1000
+  step_every_updates: 50
+  wandb: false
+horizon:
+  obs_steps: 1
+  pred_steps: 5
+  action_steps: 5
+  latency_steps: 0
+  action_alignment: future
+model:
+  encoder:
+    type: flatten
+    keys:
+    - state
+  process:
+    type: invertible_flow_matching
+    num_inference_steps: 4
+    training_mode: finite_step
+    base:
+      type: standard_normal
+    terminal_map:
+      type: tanh
+      training_epsilon: 1.0e-06
+    sampling_precision: native
+    sampling_execution: compile_native
+    sampling_cudagraphs: true
+  backbone:
+    type: orthogonal_causal_transformer
+    dependency_mode: strict_causal
+    num_orthogonal_heads: 4
+    d_model: 64
+    num_attention_heads: 4
+    num_layers: 4
+    ffn_dim: 256
+    dropout: 0.0
+    rotation_init_std: 0.05
+    output_init_std: 0.001
+    head_step_scale: 1.0
+    scalar_map:
+      type: rate_rqs
+      bins: 8
+      tail_bound: 8.0
+      min_bin_width: 0.001
+      min_bin_height: 0.001
+      min_derivative: 0.001
+      max_log_derivative: 3.0
+      rate_bound: 16.0
+    forward_execution: compile_step_cudagraphs
+    rotation_execution: cpu_batched_pinned
+environment:
+  options:
+    task:
+      options:
+        action_steps: 5
+        max_episode_steps: 300
+        observation_normalization: identity
+        observation_steps: 1
+        prediction_horizon: 5
+        source:
+          dataset_path: data/robomimic/can/low_dim_v141.hdf5
+          dataset_sha256: b6ceaed84c0335613a5001c900493b226481c132c792ec2cbdb99cb12c62baf0
+          low_dim_keys:
+          - robot0_eef_pos
+          - robot0_eef_quat
+          - robot0_gripper_qpos
+          - object
+          offline_transition_manifest: data/robomimic/can/transitions/manifest.json
+          split_seed: 0
+          task_name: can
+          type: robomimic_hdf5
+          val_ratio: 0.1
+        training_transition_semantics: sac_flow_source_parity
+      type: robomimic_lowdim
+  type: task

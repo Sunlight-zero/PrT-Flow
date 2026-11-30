@@ -1,0 +1,91 @@
+name: cube-triple-vanilla-sac
+output_root: runs
+seed: 0
+horizon:
+  obs_steps: 1
+  pred_steps: 5
+  action_steps: 5
+  latency_steps: 0
+  action_alignment: future
+environment:
+  type: task
+  options:
+    task:
+      type: ogbench_lowdim
+      options:
+        environment_name: cube-triple-singletask-task4-v0
+        observation_key: state
+        train_dataset_path: null
+        val_dataset_path: null
+        rl_transition_manifest: data/ogbench/task4/manifest-legacy.json
+        action_clip_epsilon: 1.0e-05
+        reward_discount: 0.99
+        bootstrap_on_truncation: true
+algorithm:
+  type: reference_sac
+  options:
+    actor_hidden_dims:
+    - 256
+    - 512
+    - 256
+    critic_hidden_dims:
+    - 512
+    - 512
+    - 512
+    - 512
+    actor_learning_rate: 0.0003
+    critic_learning_rate: 0.0003
+    alpha_learning_rate: 0.0003
+    log_std_min: -20.0
+    log_std_max: 2.0
+    gamma: 0.99
+    tau: 0.005
+    alpha_init: 0.2
+    offline_updates: 30000
+    updates_per_batch: 1
+    min_replay_size: 5000
+    replay:
+      capacity: 2000000
+      batch_size: 256
+      storage: tensor
+      sampler: random
+collector:
+  backend: torchrl_sync
+  frames_per_batch: 1
+  budget:
+    amount: 600000
+    unit: primitive_steps
+  init_random_frames: 0
+  device: cuda:0
+  storing_device: cpu
+evaluation:
+  cadence_unit: logical_commit
+  every_steps: 10000
+  evaluate_at_start: true
+  evaluate_at_end: true
+  episodes: 50
+  max_steps: 1000
+  monitor_key: eval/success_rate
+  sampling_protocol: fixed_panel
+  start_seed: 100
+  policy_seed: 0
+  n_vis: 0
+  fps: 20
+checkpoint:
+  cadence_unit: logical_commit
+  every_steps: 10000
+  save_replay: true
+  topk:
+    k: 0
+    mode: max
+  periodic_keep: 2
+logging:
+  cadence_unit: logical_commit
+  x_axis: lifecycle_step
+  every_steps: 1000
+  step_every_updates: 100
+  wandb: false
+trainer:
+  allow_tf32: false
+  num_threads: 1
+  num_interop_threads: 1
